@@ -9,10 +9,9 @@ export default function LaunchCrewLogo({ variant = "full", size = 26, className 
     <svg className="lc-mark" width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#06B6D4" />
-          <stop offset="0.4" stopColor="#0891B2" />
-          <stop offset="0.75" stopColor="#6366F1" />
-          <stop offset="1" stopColor="#8B5CF6" />
+          <stop offset="0" stopColor="#4C5BE6" />
+          <stop offset="0.55" stopColor="#6366F1" />
+          <stop offset="1" stopColor="#7C86F5" />
         </linearGradient>
       </defs>
       <path d="M15 9 V25 H27" stroke={`url(#${id})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />

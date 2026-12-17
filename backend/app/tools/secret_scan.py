@@ -12,6 +12,7 @@ PATTERNS: tuple[tuple[str, str, re.Pattern], ...] = (
     ("private_key", "PEM private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("aws_access_key", "AWS access key id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("groq_api_key", "Groq API key (gsk_...)", re.compile(r"\bgsk_[A-Za-z0-9_\-]{20,}")),
+    ("nvidia_api_key", "NVIDIA API key (nvapi-...)", re.compile(r"\bnvapi-[A-Za-z0-9_\-]{20,}")),
     ("openai_style_key", "sk- style API key", re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}")),
     ("netlify_token", "Netlify access token", re.compile(r"\bnfp_[A-Za-z0-9]{20,}")),
     ("github_token", "GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}")),

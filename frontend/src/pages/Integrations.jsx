@@ -14,9 +14,16 @@ const LEVEL_TONE = { error: "err", warn: "warn", info: "" };
 
 /** The services the crew talks to, read off the same variables the backend uses. */
 const CONNECTORS = [
+  { key: "nvidia", name: "NVIDIA NIM", icon: "sparkle", group: "LLM (NVIDIA)",
+    needs: ["NVIDIA_API_KEY", "NVIDIA_MODEL"],
+    optional: ["NVIDIA_API_KEYS", "NVIDIA_FAST_MODEL", "NVIDIA_VISION_MODEL"],
+    used_by: "The model behind every writing agent while LLM_PROVIDER=nvidia: Researcher, Strategist, "
+      + "Copywriter, Designer, Engineer, Critic and Panel.",
+    off: "These keys are ignored while LLM_PROVIDER=groq. With MOCK_LLM=true the crew still runs mechanically, "
+       + "so a run completes with no key at all." },
   { key: "groq", name: "Groq", icon: "cpu", group: "LLM (Groq)",
     needs: ["GROQ_API_KEY", "GROQ_MODEL"], optional: ["GROQ_FAST_MODEL", "GROQ_VISION_MODEL"],
-    used_by: "Every writing agent: Researcher, Strategist, Copywriter, Designer, Engineer, Critic and Panel.",
+    used_by: "The other supported provider: the same agents run on Groq when LLM_PROVIDER=groq.",
     off: "With MOCK_LLM=true the crew still runs: quoted-text swaps, tone words, palette and spacing asks are "
        + "applied mechanically, while free-text rewrites need a real key." },
   { key: "tavily", name: "Tavily", icon: "search", group: "Tools",

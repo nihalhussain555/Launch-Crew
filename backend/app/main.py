@@ -20,7 +20,7 @@ log = get_logger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    settings.validate_for_runtime()      # fail fast on missing GROQ_*/JWT_SECRET instead of mid-run
+    settings.validate_for_runtime()      # fail fast on missing provider keys/JWT_SECRET instead of mid-run
     if settings.app_env == "production" and settings.jwt_secret == "change-me":
         raise RuntimeError("Set a strong JWT_SECRET in production")
     client = create_client(settings)

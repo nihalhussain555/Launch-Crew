@@ -4,7 +4,7 @@ A real model rewrites the JSON or markup it is handed; the mock has no language 
 recognises the asks the revise / chat endpoints actually receive - quoted text swaps, tone words,
 "warmer colours", "bigger button", "more spacing", an explicit size - and applies them
 mechanically. An instruction nothing matches leaves the artefact untouched rather than inventing
-a change; set MOCK_LLM=false with Groq keys for real rewrites.
+a change; set MOCK_LLM=false with provider keys (LLM_PROVIDER=groq|nvidia) for real rewrites.
 
 Page edits go into a marked override block at the end of the page's <style>, because every build
 is re-composed from copy + design and a rebuild would otherwise drop them. The block is read back

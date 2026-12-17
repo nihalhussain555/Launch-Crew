@@ -71,7 +71,8 @@ def test_a_secret_shows_its_shape_and_never_its_value(client, auth):
 
 def test_empty_keys_are_reported_as_unset_not_hidden(client, auth):
     entries = by_field(client.get("/api/config/status", headers=auth).json())
-    for field in ("groq_api_key", "groq_model", "tavily_api_key", "netlify_auth_token"):
+    for field in ("groq_api_key", "groq_model", "nvidia_api_key", "nvidia_api_keys", "nvidia_model",
+                  "tavily_api_key", "netlify_auth_token"):
         assert entries[field]["set"] is False, field
         if entries[field]["secret"]:
             assert entries[field]["length"] == 0 and entries[field]["fingerprint"] == ""
@@ -93,6 +94,7 @@ def test_env_example_is_a_template_not_a_dump(client, auth):
 # ------------------------------------------------------------------- advice + masking, unit level
 def configured(**kw) -> Settings:
     base = dict(mock_llm=False, groq_api_key="gsk_livekeyaaaaaaaaaaaaaaaaaaaa", groq_model="llama-model",
+                nvidia_api_key="nvapi_livekeyaaaaaaaaaaaaaaaaaaaa", nvidia_model="nvidia/nemotron-model",
                 mongo_uri="mongodb://real-host:27017", jwt_secret="a-long-random-secret-value-9f3a2b",
                 tavily_api_key="tvly-somelongvaluehere123", netlify_auth_token="nfp_somelongtokenvalue123",
                 smtp_password="smtp_livepasswordeeeeeeeeeeeeee")
@@ -115,19 +117,31 @@ def test_advice_warns_about_each_real_configuration_fault():
     assert any(a["level"] == "error" and "Groq key" in a["message"] for a in no_backend)
     no_model = routes_config._advice(configured(groq_model=""))
     assert any(a["level"] == "error" and "GROQ_MODEL" in a["message"] for a in no_model)
+    # Switching provider retargets the same advice at the other family of variables.
+    nvidia_missing_key = routes_config._advice(configured(llm_provider="nvidia", nvidia_api_key="",
+                                                           nvidia_api_keys="", groq_model=""))
+    assert any(a["level"] == "error" and "NVIDIA key" in a["message"] for a in nvidia_missing_key)
+    assert not any("GROQ" in a["message"] for a in nvidia_missing_key)
+    nvidia_missing_model = routes_config._advice(configured(llm_provider="nvidia", nvidia_model=""))
+    assert any(a["level"] == "error" and "NVIDIA_MODEL" in a["message"] for a in nvidia_missing_model)
     mock_db = routes_config._advice(configured(mongo_uri="mock://"))
     assert any("in-memory mock" in a["message"] for a in mock_db)
 
 
 def test_a_live_secret_never_reaches_an_entry_or_the_template():
-    s = configured(groq_api_keys="gsk_livekeybbbbbbbbbbbbbbbbbbbb", tavily_api_key="tvly-livekeycccccccccccccc",
+    # Every field in routes_config.SECRET has to carry a value here: the assertion below compares the
+    # secret against its own report, and an empty one would match anything.
+    s = configured(groq_api_keys="gsk_livekeybbbbbbbbbbbbbbbbbbbb", nvidia_api_keys="nvapi_livekeybbbbbbbbbbbbbbbbbbbbb",
+                   tavily_api_key="tvly-livekeycccccccccccccc",
                    netlify_auth_token="nfp_liveddddddddddddddddddddd")
     for field in routes_config.SECRET:
         value = str(getattr(s, field, "") or "")
+        assert value, f"{field} must be populated for this test to say anything"
         entry = routes_config._entry(s, field)
         assert entry["value"] is None and value not in str(entry)
         assert value not in routes_config._template_value(field, entry, s), field
     assert s.groq_key_pool and "gsk_livekeyaaaaaaaaaaaaaaaaaaaa" in s.groq_key_pool
+    assert s.nvidia_key_pool and "nvapi_livekeyaaaaaaaaaaaaaaaaaaaa" in s.nvidia_key_pool
 
 
 def test_non_secret_settings_show_their_real_value_because_they_are_not_secrets():

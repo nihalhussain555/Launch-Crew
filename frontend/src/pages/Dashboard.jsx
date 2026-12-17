@@ -63,6 +63,35 @@ export default function Dashboard() {
         )}
       </div>
 
+      <section className="card" aria-label="Quick actions">
+        <h2>Quick actions</h2>
+        <div className="quick-grid">
+          {[
+            { to: "/new", icon: "sliders", label: "Write a full brief", note: "Pick site type, style and sections" },
+            { to: "/templates", icon: "sparkle", label: "Start from a template", note: "Proven, ready to build" },
+            { to: "/projects", icon: "folder", label: "Open your projects", note: "Runs, files and history" },
+            { to: "/ide", icon: "ide", label: "Edit code directly", note: "Files, preview and AI assistant" },
+          ].map((a) => (
+            <Link key={a.to} to={a.to} className="quick-item">
+              <span className="quick-ico"><Icon name={a.icon} size={18} /></span>
+              <span className="quick-txt"><strong>{a.label}</strong><span className="muted small">{a.note}</span></span>
+              <Icon name="arrowRight" size={16} className="muted" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {stats && stats.projects === 0 && (
+        <section className="card" aria-label="Getting started">
+          <h2>Getting started</h2>
+          <ol className="steps-list">
+            <li><strong>Describe an idea</strong><span className="muted small">Type it in the box above, or write a full brief.</span></li>
+            <li><strong>Watch the crew build</strong><span className="muted small">Research, copy, design, code and a real browser check.</span></li>
+            <li><strong>Review, refine, approve</strong><span className="muted small">Ask for changes, then deploy only when you approve.</span></li>
+          </ol>
+        </section>
+      )}
+
       {!!featureRuns.length && (
         <section className="card stack" aria-label="Feature work across your runs">
           <div className="row between wrap">

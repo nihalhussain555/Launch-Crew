@@ -24,9 +24,11 @@ router = APIRouter(prefix="/api/config", tags=["config"])
 GROUPS = {
     "General": ("app_env", "allowed_origin", "jwt_secret", "jwt_algorithm", "jwt_expire_minutes"),
     "Database": ("mongo_uri", "mongo_db"),
-    "LLM (Groq)": ("mock_llm", "groq_api_key", "groq_api_keys", "groq_model", "groq_fast_model",
-                   "groq_vision_model", "llm_max_concurrency", "llm_max_retries", "llm_key_cooldown_s",
-                   "llm_request_timeout_s", "llm_backoff_base_s", "llm_backoff_max_s"),
+    "LLM": ("mock_llm", "llm_provider", "llm_max_concurrency", "llm_max_retries", "llm_key_cooldown_s",
+            "llm_request_timeout_s", "llm_backoff_base_s", "llm_backoff_max_s"),
+    "LLM (Groq)": ("groq_api_key", "groq_api_keys", "groq_model", "groq_fast_model", "groq_vision_model"),
+    "LLM (NVIDIA)": ("nvidia_api_key", "nvidia_api_keys", "nvidia_base_url", "nvidia_model",
+                     "nvidia_fast_model", "nvidia_vision_model"),
     "Tools": ("tavily_api_key", "netlify_auth_token"),
     "Password reset": ("app_base_url", "password_reset_ttl_minutes", "smtp_host", "smtp_port",
                        "smtp_user", "smtp_password", "smtp_from", "smtp_starttls"),
@@ -40,15 +42,25 @@ GROUPS = {
     "Project execution (IDE)": ("sandbox_runtime",),
 }
 REQUIRED = {"jwt_secret", "mongo_uri", "mongo_db", "allowed_origin"}
-SECRET = {"jwt_secret", "groq_api_key", "groq_api_keys", "tavily_api_key", "netlify_auth_token", "mongo_uri",
-          "smtp_password"}
+SECRET = {"jwt_secret", "groq_api_key", "groq_api_keys", "nvidia_api_key", "nvidia_api_keys",
+          "tavily_api_key", "netlify_auth_token", "mongo_uri", "smtp_password"}
 # Placeholder text for the env template. Secret keys never show a real value, only this shape.
 EXAMPLES = {"jwt_secret": DEFAULT_JWT_SECRET, "mongo_uri": "mongodb://localhost:27017"}
 NOTES = {
-    "mock_llm": "true: the crew edits the artefact mechanically from your instructions; false: Groq rewrites it.",
+    "mock_llm": "true: the crew edits the artefact mechanically from your instructions; false: the "
+                "provider named by LLM_PROVIDER rewrites it.",
+    "llm_provider": "Which service answers when MOCK_LLM=false: groq or nvidia. Only that provider's keys are read.",
     "groq_api_keys": "Comma-separated pool. Each key is cooled down individually on a 429.",
     "groq_model": "No default on purpose - set the model name your Groq account has access to.",
     "groq_vision_model": "Optional. Enables the Critic's advisory visual review of the mobile screenshot.",
+    "nvidia_api_keys": "Comma-separated pool of nvapi- keys from build.nvidia.com. Each is cooled down "
+                       "individually on a 429, exactly like the Groq pool.",
+    "nvidia_base_url": "OpenAI-compatible chat-completions root. The default is NVIDIA's hosted endpoint; "
+                       "point it at a self-hosted NIM (http://host:8000/v1) to run the model locally.",
+    "nvidia_model": "Namespaced NIM model id, e.g. nvidia/nemotron-3.5-super-vl-120b-a12b. No default on purpose.",
+    "nvidia_fast_model": "Optional cheaper model for Strategist + Designer; falls back to NVIDIA_MODEL.",
+    "nvidia_vision_model": "Optional. Enables the Critic's advisory visual review of the mobile screenshot. "
+                           "The Nemotron VL ids accept image input, so the default model can serve this too.",
     "tavily_api_key": "Optional. Without it the Researcher uses its built-in market heuristics.",
     "netlify_auth_token": "Optional. Without it deployment is simulated (deploy_mock=true in the run).",
     "mongo_uri": "mock:// is for dev and tests only; it stores nothing between restarts.",
@@ -106,14 +118,15 @@ def _entry(settings: Settings, field: str) -> dict:
 def _advice(settings: Settings) -> list[dict]:
     """Configuration facts worth telling the operator before they launch a run."""
     out = []
+    env, label = settings.provider_env, settings.provider_label
     if settings.mock_llm:
         out.append({"level": "info", "message": "MOCK_LLM=true: the crew runs offline. Quoted-text swaps, tone "
-                                                "words, palette and spacing asks are applied mechanically; free-text "
-                                                "rewrites need GROQ_API_KEY and GROQ_MODEL."})
-    elif not settings.groq_model:
-        out.append({"level": "error", "message": "MOCK_LLM=false but GROQ_MODEL is empty - runs will fail at startup."})
-    if not settings.groq_key_pool and not settings.mock_llm:
-        out.append({"level": "error", "message": "No Groq key is configured while MOCK_LLM=false."})
+                                                f"words, palette and spacing asks are applied mechanically; free-text "
+                                                f"rewrites need {env}_API_KEY and {env}_MODEL."})
+    elif not settings.llm_models["default"]:
+        out.append({"level": "error", "message": f"MOCK_LLM=false but {env}_MODEL is empty - runs will fail at startup."})
+    if not settings.llm_key_pool and not settings.mock_llm:
+        out.append({"level": "error", "message": f"No {label} key is configured while MOCK_LLM=false."})
     if settings.jwt_secret == DEFAULT_JWT_SECRET:
         out.append({"level": "error" if settings.app_env == "production" else "warn",
                     "message": "JWT_SECRET is still the placeholder from the template. Anyone who reads the template "

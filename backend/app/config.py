@@ -21,8 +21,11 @@ class Settings(BaseSettings):
     mongo_uri: str = "mongodb://localhost:27017"
     mongo_db: str = "launchcrew"
 
-    # LLM (Groq). Model names intentionally have NO defaults: set them in .env.
+    # LLM. Model names intentionally have NO defaults: set them in .env.
     mock_llm: bool = True
+    # Which service answers when MOCK_LLM=false. Both speak the OpenAI chat-completions shape, so one
+    # client drives either; only the SDK, the base URL and the variable names differ.
+    llm_provider: str = "groq"  # groq | nvidia
     groq_api_key: str = ""
     # Optional comma-separated pool. Several keys let the client rotate between
     # them and cool down only the key that returned 429, so one rate limit does
@@ -31,6 +34,15 @@ class Settings(BaseSettings):
     groq_model: str = ""
     groq_fast_model: str = ""
     groq_vision_model: str = ""
+    # NVIDIA NIM (https://build.nvidia.com). Keys are the `nvapi-...` tokens from that console; the
+    # pool works exactly like Groq's. Model ids are namespaced, e.g.
+    # nvidia/nemotron-3.5-super-vl-120b-a12b.
+    nvidia_api_key: str = ""
+    nvidia_api_keys: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = ""
+    nvidia_fast_model: str = ""
+    nvidia_vision_model: str = ""
     llm_max_concurrency: int = 2
     llm_max_retries: int = 5
     # How long a key stays parked after a 429 that carries no retry-after header.
@@ -84,7 +96,8 @@ class Settings(BaseSettings):
     storage_backend: str = "mongo"
     storage_dir: str = "./data/artifacts"
 
-    @field_validator("mongo_uri", "mongo_db", "allowed_origin", "storage_backend", "storage_dir", mode="before")
+    @field_validator("mongo_uri", "mongo_db", "allowed_origin", "storage_backend", "storage_dir",
+                     "llm_provider", "nvidia_base_url", mode="before")
     @classmethod
     def _blank_is_unset(cls, value, info):
         """A key left empty in .env means "not set", not "the empty string": an empty MONGO_URI
@@ -114,26 +127,70 @@ class Settings(BaseSettings):
     def groq_key_pool(self) -> list[str]:
         """Keys to rotate between: GROQ_API_KEY plus any comma-separated GROQ_API_KEYS,
         deduplicated in the order they were written."""
+        return self._pool(self.groq_api_key, self.groq_api_keys)
+
+    @property
+    def nvidia_key_pool(self) -> list[str]:
+        return self._pool(self.nvidia_api_key, self.nvidia_api_keys)
+
+    @staticmethod
+    def _pool(single: str, many: str) -> list[str]:
         seen: set[str] = set()
         pool: list[str] = []
-        for chunk in f"{self.groq_api_key},{self.groq_api_keys}".split(","):
+        for chunk in f"{single},{many}".split(","):
             key = chunk.strip()
             if key and key not in seen:
                 seen.add(key)
                 pool.append(key)
         return pool
 
+    @property
+    def is_nvidia(self) -> bool:
+        return self.llm_provider.strip().lower() == "nvidia"
+
+    @property
+    def provider_label(self) -> str:
+        """Provider name as it should read in messages, alongside the env var family it uses."""
+        return "NVIDIA" if self.is_nvidia else "Groq"
+
+    @property
+    def provider_env(self) -> str:
+        return "NVIDIA" if self.is_nvidia else "GROQ"
+
+    @property
+    def llm_key_pool(self) -> list[str]:
+        """Keys for the provider this service is configured to use."""
+        return self.nvidia_key_pool if self.is_nvidia else self.groq_key_pool
+
+    @property
+    def llm_models(self) -> dict[str, str]:
+        """default/fast/vision names for the provider in use. `fast` falls back to `default`."""
+        default, fast, vision = (
+            (self.nvidia_model, self.nvidia_fast_model, self.nvidia_vision_model)
+            if self.is_nvidia
+            else (self.groq_model, self.groq_fast_model, self.groq_vision_model)
+        )
+        return {"default": default, "fast": fast or default, "vision": vision}
+
     def validate_for_runtime(self) -> None:
         """Fail fast on configuration that would otherwise break mid-run."""
         if self.app_env == "production" and self.jwt_secret == DEFAULT_JWT_SECRET:
             raise RuntimeError("JWT_SECRET must be changed in production.")
-        if not self.mock_llm:
-            missing = [n for n, v in (("GROQ_API_KEY", self.groq_key_pool), ("GROQ_MODEL", self.groq_model)) if not v]
-            if missing:
-                raise RuntimeError(
-                    f"MOCK_LLM=false but {', '.join(missing)} not set. Set them in .env "
-                    "(check model names in Groq's docs) or use MOCK_LLM=true."
-                )
+        if self.mock_llm:
+            return
+        if self.llm_provider.strip().lower() not in ("groq", "nvidia"):
+            raise RuntimeError(
+                f"LLM_PROVIDER={self.llm_provider!r} is not a provider this build knows. "
+                "Use groq or nvidia, or set MOCK_LLM=true."
+            )
+        env = self.provider_env
+        missing = [n for n, v in ((f"{env}_API_KEY", self.llm_key_pool),
+                                  (f"{env}_MODEL", self.llm_models["default"])) if not v]
+        if missing:
+            raise RuntimeError(
+                f"MOCK_LLM=false but {', '.join(missing)} not set. Set them in .env "
+                f"(check model names in {self.provider_label}'s model list) or use MOCK_LLM=true."
+            )
 
 
 @lru_cache

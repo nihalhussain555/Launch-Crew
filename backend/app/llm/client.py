@@ -1,9 +1,9 @@
-"""Thin LLM wrapper. Agents only talk to `LLMClient`; the provider (Groq, mock, ...) is swappable.
+"""Thin LLM wrapper. Agents only talk to `LLMClient`; the provider (Groq, NVIDIA, mock, ...) is swappable.
 
 Responsibilities:
   * concurrency limit (asyncio.Semaphore, LLM_MAX_CONCURRENCY)
   * 429 / transient-error retries: honour `retry-after`, else exponential backoff with jitter
-  * Groq key pooling (GROQ_API_KEYS): a 429 cools down that one key and the call moves to the next
+  * key pooling (GROQ_API_KEYS / NVIDIA_API_KEYS): a 429 cools down that one key and the call moves to the next
   * surfacing "rate limited, retrying" via an `on_retry` callback (-> SSE event)
   * token usage returned on every result (the run-level budget is enforced by RunContext)
 """
@@ -63,7 +63,7 @@ class LLMToolRequestError(LLMOutputError):
 
 
 def classify_bad_request(message: str) -> type[LLMError]:
-    """Split Groq's HTTP 400s into the recovery each one needs.
+    """Split a chat-completions HTTP 400 into the recovery each kind needs.
 
     400 is not one failure: `json_validate_failed` means the model answered in the wrong shape and
     a corrective retry can work, while a tool-call refusal means the prompt invited a tool that the
@@ -146,7 +146,7 @@ async def call_with_retries(
             attempt += 1
 
 
-# ----------------------------------------------------------------- Groq provider
+# ----------------------------------------------------------------- chat-completions providers
 def _parse_retry_after(exc: Exception) -> float | None:
     try:
         raw = exc.response.headers.get("retry-after")  # type: ignore[attr-defined]
@@ -162,8 +162,11 @@ class _ApiKey:
     cooldown_until: float = 0.0
 
 
-class GroqProvider:
-    """Groq chat completions backed by a rotating pool of API keys.
+class KeyPooledChatProvider:
+    """A chat-completions API driven by a rotating pool of API keys.
+
+    Subclasses name the provider, pick up its SDK and keys, and build one client per key; everything
+    else is shared, because both SDKs are OpenAI-shaped down to the exception class names.
 
     A 429 is scoped to the key that hit it, so instead of sleeping the call is retried
     straight away on the next key that is not cooling down. The error only reaches
@@ -171,24 +174,36 @@ class GroqProvider:
     key that frees up soonest.
     """
 
-    def __init__(self, settings: Settings, *, now: Callable[[], float] = time.monotonic):
-        import groq  # imported lazily so tests/mock mode don't need the SDK
+    label = "LLM"      # provider name in messages
+    env_prefix = "LLM"  # env var family the keys are read from
+    slug = "llm"       # provider name inside raw HTTP error text
 
-        pool = settings.groq_key_pool
+    def __init__(self, settings: Settings, *, now: Callable[[], float] = time.monotonic):
+        sdk = self.sdk()
+        pool = self.key_pool(settings)
         if not pool:
             raise RuntimeError(
-                "No Groq API key set. Fill GROQ_API_KEY (or a comma-separated GROQ_API_KEYS "
-                "pool) in .env, or set MOCK_LLM=true."
+                f"No {self.label} API key set. Fill {self.env_prefix}_API_KEY (or a comma-separated "
+                f"{self.env_prefix}_API_KEYS pool) in .env, or set MOCK_LLM=true."
             )
-        self._groq = groq
+        self._rate_limited = sdk.RateLimitError
+        self._unreachable = (sdk.APIConnectionError, sdk.APITimeoutError)
+        self._bad_request = sdk.BadRequestError
+        self._status = sdk.APIStatusError
         self._now = now
         self._default_cooldown = max(1.0, settings.llm_key_cooldown_s)
         self._cursor = 0
         # max_retries=0: all retry logic lives in call_with_retries so it is visible + testable.
-        self._keys = [
-            _ApiKey(groq.AsyncGroq(api_key=key, timeout=settings.llm_request_timeout_s, max_retries=0), i)
-            for i, key in enumerate(pool)
-        ]
+        self._keys = [_ApiKey(self.client(sdk, key, settings), i) for i, key in enumerate(pool)]
+
+    def sdk(self) -> Any:
+        raise NotImplementedError
+
+    def key_pool(self, settings: Settings) -> list[str]:
+        raise NotImplementedError
+
+    def client(self, sdk: Any, key: str, settings: Settings) -> Any:
+        raise NotImplementedError
 
     @property
     def key_count(self) -> int:
@@ -215,7 +230,6 @@ class GroqProvider:
         return seconds
 
     async def complete(self, *, agent, model, messages, json_mode, tools, temperature, max_tokens) -> LLMResult:
-        g = self._groq
         kwargs: dict[str, Any] = dict(model=model, messages=messages, temperature=temperature, max_tokens=max_tokens)
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
@@ -229,25 +243,25 @@ class GroqProvider:
         for slot in self._order():
             try:
                 resp = await slot.client.chat.completions.create(**kwargs)
-            except g.RateLimitError as e:
+            except self._rate_limited as e:
                 waits.append(self._cool_down(slot, e))
                 continue  # per-key limit — use another key instead of sleeping
-            except (g.APIConnectionError, g.APITimeoutError) as e:
+            except self._unreachable as e:
                 raise TransientLLMError(f"connection error: {e}") from e
-            except g.BadRequestError as e:
+            except self._bad_request as e:
                 kind = classify_bad_request(str(e))
                 raise kind(f"model produced invalid output: {e}" if kind is LLMOutputError
                            else f"the model called a tool this request does not have: {e}") from e
-            except g.APIStatusError as e:
+            except self._status as e:
                 if e.status_code >= 500:
-                    raise TransientLLMError(f"groq {e.status_code}", _parse_retry_after(e)) from e
-                raise LLMError(f"groq {e.status_code}: {e}") from e
+                    raise TransientLLMError(f"{self.slug} {e.status_code}", _parse_retry_after(e)) from e
+                raise LLMError(f"{self.slug} {e.status_code}: {e}") from e
             return self._to_result(resp, model)
 
         # Every key we tried was rate limited. Hand the shortest wait to the backoff loop.
         retry_after = min(waits) if waits else None
         if len(self._keys) > 1:
-            raise RateLimitedError(retry_after, f"all {len(self._keys)} Groq keys rate limited (429)")
+            raise RateLimitedError(retry_after, f"all {len(self._keys)} {self.label} keys rate limited (429)")
         raise RateLimitedError(retry_after)
 
     @staticmethod
@@ -270,6 +284,48 @@ class GroqProvider:
         return LLMResult(msg.content or "", usage, model, calls, raw, choice.finish_reason or "stop")
 
 
+class GroqProvider(KeyPooledChatProvider):
+    label = "Groq"
+    env_prefix = "GROQ"
+    slug = "groq"
+
+    def sdk(self):
+        import groq  # imported lazily so tests/mock mode don't need the SDK
+        return groq
+
+    def key_pool(self, settings: Settings) -> list[str]:
+        return settings.groq_key_pool
+
+    def client(self, sdk, key: str, settings: Settings):
+        return sdk.AsyncGroq(api_key=key, timeout=settings.llm_request_timeout_s, max_retries=0)
+
+
+class NvidiaProvider(KeyPooledChatProvider):
+    """NVIDIA NIM, reached through its OpenAI-compatible endpoint with the `openai` SDK.
+
+    Nemotron answers with its own model id (a `private/...` name for some hosted models), which is why
+    results carry the model we asked for rather than whatever the response echoed back.
+    """
+
+    label = "NVIDIA"
+    env_prefix = "NVIDIA"
+    slug = "nvidia"
+
+    def sdk(self):
+        import openai  # same reason: only needed once a real run asks for it
+        return openai
+
+    def key_pool(self, settings: Settings) -> list[str]:
+        return settings.nvidia_key_pool
+
+    def client(self, sdk, key: str, settings: Settings):
+        return sdk.AsyncOpenAI(api_key=key, base_url=settings.nvidia_base_url,
+                               timeout=settings.llm_request_timeout_s, max_retries=0)
+
+
+PROVIDERS: dict[str, type[KeyPooledChatProvider]] = {"groq": GroqProvider, "nvidia": NvidiaProvider}
+
+
 # ----------------------------------------------------------------- client
 class LLMClient:
     def __init__(self, settings: Settings, provider: LLMProvider | None = None,
@@ -281,7 +337,13 @@ class LLMClient:
                 from app.llm.mock import MockProvider
                 provider = MockProvider()
             else:
-                provider = GroqProvider(settings)
+                cls = PROVIDERS.get(settings.llm_provider.strip().lower())
+                if cls is None:
+                    raise LLMError(
+                        f"Unknown LLM_PROVIDER {settings.llm_provider!r}: use one of "
+                        f"{', '.join(sorted(PROVIDERS))}, or set MOCK_LLM=true."
+                    )
+                provider = cls(settings)
         self.provider = provider
         self._sem = asyncio.Semaphore(max(1, settings.llm_max_concurrency))
 
@@ -289,9 +351,10 @@ class LLMClient:
         s = self.settings
         if s.mock_llm:
             return f"mock-{kind}"
-        name = {"default": s.groq_model, "fast": s.groq_fast_model or s.groq_model, "vision": s.groq_vision_model}.get(kind, "")
+        name = s.llm_models.get(kind, "")
         if not name:
-            raise LLMError(f"No model configured for '{kind}'. Set GROQ_MODEL / GROQ_FAST_MODEL / GROQ_VISION_MODEL.")
+            env = s.provider_env
+            raise LLMError(f"No model configured for '{kind}'. Set {env}_MODEL / {env}_FAST_MODEL / {env}_VISION_MODEL.")
         return name
 
     async def chat(
@@ -301,7 +364,7 @@ class LLMClient:
     ) -> LLMResult:
         model = self.model_for(kind)
         if json_mode and not any("json" in str(m.get("content", "")).lower() for m in messages):
-            messages = [*messages, {"role": "user", "content": "Respond with valid JSON only."}]  # Groq JSON mode requires the word
+            messages = [*messages, {"role": "user", "content": "Respond with valid JSON only."}]  # JSON mode wants the word in the prompt
 
         async def attempt() -> LLMResult:
             # The semaphore is held only while a request is in flight, NOT while sleeping in backoff.

@@ -9,9 +9,13 @@ import os
 # reports them as unset, and test_key_pool builds a pool from the keys it names. A developer's real .env (a
 # second Groq key, a chosen model) must not decide whether the suite passes - those tests describe the
 # empty-key case, and each one that wants a populated Settings constructs one itself.
+# LLM_PROVIDER is pinned for the same reason: which service a run would call is the developer's choice, and
+# every test that reaches a provider builds its own settings and passes an explicit provider object.
 os.environ.update({"MOCK_LLM": "true", "MONGO_URI": "mock://", "JWT_SECRET": "test-secret",
                    "STORAGE_DIR": "/tmp/launchcrew-test-artifacts", "LLM_BACKOFF_BASE_S": "0.01",
-                   "NETLIFY_AUTH_TOKEN": "", "GROQ_API_KEY": "", "GROQ_MODEL": "", "TAVILY_API_KEY": ""})
+                   "NETLIFY_AUTH_TOKEN": "", "GROQ_API_KEY": "", "GROQ_MODEL": "", "TAVILY_API_KEY": "",
+                   "LLM_PROVIDER": "groq", "NVIDIA_API_KEY": "", "NVIDIA_API_KEYS": "", "NVIDIA_MODEL": "",
+                   "NVIDIA_FAST_MODEL": "", "NVIDIA_VISION_MODEL": ""})
 
 import pytest
 

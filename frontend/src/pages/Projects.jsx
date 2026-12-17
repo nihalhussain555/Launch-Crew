@@ -8,17 +8,30 @@ import Icon from "../components/Icon";
 import { useToast } from "../toast";
 import { timeAgo } from "../utils";
 
+const VIEW_KEY = "lc_proj_view";
+// spec carries the wizard's own answers, so the card can show what the project really is.
+const brief = (p) => [p.spec?.business_type, p.spec?.style].filter(Boolean);
+
 export default function Projects() {
   const nav = useNavigate();
   const toast = useToast();
   const [projects, setProjects] = useState(null);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState("recent");
+  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || "grid");
   const [target, setTarget] = useState(null);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
 
   useEffect(() => { setErr(""); api.listProjects().then(setProjects).catch((e) => setErr(e.message)); }, [tick]);
-  const shown = useMemo(() => (projects || []).filter((p) => `${p.name} ${p.idea}`.toLowerCase().includes(q.trim().toLowerCase())), [projects, q]);
+  useEffect(() => localStorage.setItem(VIEW_KEY, view), [view]);
+
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const list = (projects || []).filter((p) => `${p.name} ${p.idea}`.toLowerCase().includes(t));
+    return list.sort((a, b) =>
+      sort === "name" ? a.name.localeCompare(b.name) : new Date(b.created_at) - new Date(a.created_at));
+  }, [projects, q, sort]);
 
   const newRun = async (p) => {
     try { nav(`/runs/${(await api.createRun(p.id)).id}`); } catch (e) { toast(e.message, "error"); }
@@ -33,25 +46,45 @@ export default function Projects() {
     <>
       <div className="page-head">
         <div><h1>Projects</h1><p className="muted">Every idea you have launched or are working on.</p></div>
-        <Link to="/dashboard" className="btn primary"><Icon name="plus" size={15} /> New idea</Link>
+        <Link to="/new" className="btn primary"><Icon name="plus" size={15} /> New project</Link>
       </div>
-      <input className="search-input" placeholder="Search projects…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
+
+      <div className="toolbar">
+        <input className="search-input" placeholder="Search projects…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
+        <label className="sort-pick"><span className="muted small">Sort</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort projects">
+            <option value="recent">Most recent</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+        <div className="seg" role="group" aria-label="Layout">
+          <button className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} aria-label="Grid view"><Icon name="columns" size={15} /></button>
+          <button className={view === "list" ? "on" : ""} onClick={() => setView("list")} aria-label="List view"><Icon name="menu" size={15} /></button>
+        </div>
+      </div>
+
       {err && <ErrorState title="Couldn’t load your projects" message={err} retry={() => setTick((t) => t + 1)} />}
       {!projects && !err && <div className="grid-cards">{[0, 1, 2].map((i) => <div key={i} className="card skeleton" style={{ height: 150 }} />)}</div>}
       {projects && projects.length === 0 && (
         <EmptyState icon="folder" title="No projects yet" text="Start with an idea and your first project appears here."
-          action={<Link to="/dashboard" className="btn primary">Start your first idea</Link>} />
+          action={<Link to="/new" className="btn primary">Create your first project</Link>} />
       )}
       {projects && projects.length > 0 && shown.length === 0 && <EmptyState icon="search" title="No matches" text={`Nothing matches “${q}”.`} />}
-      <div className="grid-cards">
+
+      <div className={view === "grid" ? "grid-cards" : "list"}>
         {shown.map((p) => (
-          <article key={p.id} className="card proj-card">
-            <Link to={`/projects/${p.id}`} className="proj-title">{p.name}</Link>
-            <p className="muted clamp">{p.idea}</p>
-            <span className="muted small">Created {timeAgo(p.created_at)}</span>
-            <div className="row wrap">
+          <article key={p.id} className={`card proj-card ${view === "list" ? "proj-row" : ""}`}>
+            <div className="proj-main">
+              <Link to={`/projects/${p.id}`} className="proj-title">{p.name}</Link>
+              <p className="muted clamp">{p.idea}</p>
+              <div className="row wrap proj-meta">
+                {brief(p).map((b) => <span key={b} className="pill">{b}</span>)}
+                <span className="muted small">{timeAgo(p.created_at)}</span>
+              </div>
+            </div>
+            <div className="row wrap proj-actions">
               <Link to={`/projects/${p.id}`} className="btn ghost small">Open</Link>
-              <button className="btn ghost small" onClick={() => newRun(p)}>New run</button>
+              <button className="btn ghost small" onClick={() => newRun(p)}><Icon name="rocket" size={14} /> New run</button>
               <button className="btn ghost small danger-text" onClick={() => setTarget(p)} aria-label={`Delete ${p.name}`}>Delete</button>
             </div>
           </article>

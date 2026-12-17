@@ -55,8 +55,8 @@ class CriticAgent(BaseAgent):
         return msg
 
     async def _visual_review(self, ctx, shots: dict[str, bytes]) -> None:
-        """Optional advisory visual review (only when GROQ_VISION_MODEL is set)."""
-        if ctx.settings.mock_llm or not ctx.settings.groq_vision_model or "mobile" not in shots:
+        """Optional advisory visual review (only when the active provider has a vision model)."""
+        if ctx.settings.mock_llm or not ctx.settings.llm_models["vision"] or "mobile" not in shots:
             return
         b64 = base64.b64encode(shots["mobile"]).decode()
         messages = [{"role": "user", "content": [
