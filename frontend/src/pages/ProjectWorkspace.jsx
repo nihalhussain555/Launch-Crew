@@ -243,9 +243,9 @@ function Assets({ runId, version, onTab }) {
           <Link className="btn ghost small" to={`/runs/${runId}`}><Icon name="eye" size={15} /> Live preview</Link></div>
         {!files && <div className="card skeleton" style={{ height: 220 }} />}
         {files && (
-          <div className="shot-row">
+          <div className="shots">
             {VIEWS.map(([vp, label]) => (
-              <figure key={vp} className={`shot shot-${vp}`}>
+              <figure key={vp}>
                 <figcaption className="muted small">{label}</figcaption>
                 {shots[vp] ? <img src={shots[vp]} alt={`${vp} view of the page`} loading="lazy" />
                   : <div className="shot-empty muted small">Not captured yet</div>}

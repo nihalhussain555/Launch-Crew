@@ -229,6 +229,34 @@ textarea{resize:vertical}.search-input{max-width:420px}
 .bar-col{flex:1;max-width:60px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .bar-fill{width:100%;border-radius:8px 8px 0 0;min-height:4px}.bar-fill.ok{background:var(--ok)}.bar-fill.warn{background:var(--warn)}.bar-fill.err{background:var(--err)}
 
+/* ===== unified project workspace: one shell, six contextual tabs ===== */
+.page:has(.ws-head){max-width:1240px}
+.ws-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ws-id{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ws-id h1{margin:0;font-size:22px;letter-spacing:-.02em}
+.ws-id p{margin:2px 0 0}
+.ws-crumb{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted)}
+.ws-crumb a:hover{color:var(--primary)}
+.ws-crumb span{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-crumb svg{opacity:.6;transform:rotate(180deg)}
+.ws-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ws-run-pick{min-width:150px}
+.ws-tabs{margin-top:2px}
+.ws-tabs .tab{display:inline-flex;align-items:center;gap:7px}
+.ws-tabs .tab svg{opacity:.75}
+.ws-tabs .tab.on svg{opacity:1}
+.ws-pane{display:flex;flex-direction:column;gap:18px;min-width:0}
+.ws-pane.pane-design,.ws-pane.pane-ai{gap:16px}
+.ws-skeleton{display:flex;flex-direction:column;gap:18px}
+.pane-code .ide-shell{height:calc(100vh - 232px);min-height:520px}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+.ov-grid .ov-runs{grid-column:1/-1}
+.ov-stats,.ov-brief{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.ov-stat{display:flex;flex-direction:column;gap:2px}.ov-stat strong{font-size:16px}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:start}
+.shot-empty{display:grid;place-items:center;min-height:160px;border:1px dashed var(--border);border-radius:10px;background:var(--surface-2)}
+.shots figure figcaption{margin-bottom:6px;font-weight:600}
+
 /* audience + feedback */
 .panel-stats{display:flex;gap:22px}.panel-stats div{display:flex;flex-direction:column;align-items:center}.panel-stats strong{font-size:24px}
 .reaction p{font-style:italic}.objection{background:var(--surface-2);border-radius:10px;padding:8px 10px}
