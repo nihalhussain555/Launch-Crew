@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import AgentActivity from "../components/AgentActivity";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import Icon from "../components/Icon";
@@ -8,6 +9,7 @@ import PreviewFrame from "../components/PreviewFrame";
 import RunPicker, { useRunPick } from "../components/RunPicker";
 import StatusPill from "../components/StatusPill";
 import { useRun } from "../hooks/useRun";
+import { useRunStream } from "../hooks/useRunStream";
 import { useToast } from "../toast";
 import { timeAgo } from "../utils";
 
@@ -24,6 +26,8 @@ const SUGGESTIONS = [
 export default function ChatStudio({ embedded = false }) {
   const { runId, setRunId } = useRunPick();
   const { run, setRun, err, refresh, working } = useRun(runId);
+  const { events, connected } = useRunStream(runId);
+  const nav = useNavigate();
   const toast = useToast();
   const [text, setText] = useState("");
   const [pending, setPending] = useState("");
@@ -119,12 +123,9 @@ export default function ChatStudio({ embedded = false }) {
                   <p>{pending}</p>
                 </div>
               )}
-              {working && (
-                <div className="chat-msg crew">
-                  <div className="chat-who"><Icon name="cpu" size={13} /><span>Crew</span>
-                    <span className="pill warn"><span className="dot live" aria-hidden="true" /> working</span></div>
-                  <p>Rebuilding and re-checking the page…</p>
-                </div>
+              {events.length > 0 && (
+                <AgentActivity events={events} status={run.status} connected={connected} title="Crew"
+                  onInspect={() => nav(`/runs/${run.id}`)} />
               )}
             </div>
 

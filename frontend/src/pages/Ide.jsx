@@ -573,7 +573,8 @@ export default function Ide({ runId: runIdProp, embedded = false }) {
             title="Drag, or arrow-key, to resize · double-click to reset"
             onPointerDown={grip("aiW", "rx")} onDoubleClick={() => resetGrip("aiW")} onKeyDown={nudge("aiW")} />
           <AssistantPanel runId={runId} version={version} files={overview?.files || []}
-            editable={editable} working={working} undo={overview?.undo}
+            editable={editable} working={working} undo={overview?.undo} events={events} connected={connected}
+            status={run?.status}
             setRun={setRun} refresh={assistantRefresh} onClose={() => setAiOpen(false)} contextOf={assistantContext} />
         </>
       )}

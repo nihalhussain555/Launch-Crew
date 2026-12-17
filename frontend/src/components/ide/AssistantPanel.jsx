@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import AgentActivity from "../AgentActivity";
 import { DiffModeToggle, FileDiffList } from "../DiffView";
 import AiWorking from "../AiWorking";
 import Icon from "../Icon";
@@ -32,6 +33,7 @@ const scopeHint = (scope) => (scope.length
     + "itself, until the size budget is full.");
 
 export default function AssistantPanel({ runId, version, files = [], editable, working, undo,
+                                         events = [], connected, status,
                                          setRun, refresh, onClose, contextOf }) {
   const toast = useToast();
   const [instruction, setInstruction] = useState("");
@@ -187,6 +189,9 @@ export default function AssistantPanel({ runId, version, files = [], editable, w
       </form>
 
       {busy === "plan" && <AiWorking label="Reading the stored files and drafting the edit" detail={false} />}
+      {working && events.length > 0 && (
+        <AgentActivity events={events} status={status} connected={connected} title="Applying your edit" compact />
+      )}
       {err && <div className="error" role="alert">{err}</div>}
 
       {plan && (

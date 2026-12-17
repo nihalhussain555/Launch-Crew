@@ -6,6 +6,7 @@ import CommandPalette from "./CommandPalette";
 import ConfirmModal from "./ConfirmModal";
 import Icon from "./Icon";
 import LaunchCrewLogo from "./LaunchCrewLogo";
+import NotificationsBell from "./NotificationsBell";
 import ProfileDropdown from "./ProfileDropdown";
 import ProductTour from "./ProductTour";
 
@@ -32,13 +33,16 @@ const titleFor = (path) => {
 };
 
 export default function Layout() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { theme, cycle } = useTheme();
   const [navOpen, setNavOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [out, setOut] = useState(false);
   const [rail, setRail] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
   const loc = useLocation();
+
+  const who = user?.name || user?.email || "You";
+  const initial = who.trim().charAt(0).toUpperCase();
 
   useEffect(() => setNavOpen(false), [loc.pathname]);
   useEffect(() => localStorage.setItem(RAIL_KEY, rail ? "1" : "0"), [rail]);
@@ -66,7 +70,15 @@ export default function Layout() {
           </button>
         </div>
 
+        <button className="side-search" onClick={() => setPalette(true)} data-tip="Search" aria-label="Search or jump to">
+          <Icon name="search" size={16} className="side-ico" /> <span className="lbl">Search</span> <kbd className="lbl">Ctrl K</kbd>
+        </button>
+        <Link to="/new" className="side-new" data-tip="New project">
+          <Icon name="plus" size={17} /> <span className="lbl">New project</span>
+        </Link>
+
         <div className="side-scroll" data-tour="nav">
+          <div className="side-label">Menu</div>
           <nav className="side-nav" aria-label="Main">
             {NAV_ITEMS.map((n) => (
               <NavLink key={n.to} to={n.to} className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip={n.label}>
@@ -77,12 +89,11 @@ export default function Layout() {
         </div>
 
         <div className="side-foot">
-          <NavLink to="/settings" className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip="Settings"><Icon name="gear" className="side-ico" /> <span className="lbl">Settings</span></NavLink>
-          <NavLink to="/profile" className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip="Profile"><Icon name="user" className="side-ico" /> <span className="lbl">Profile</span></NavLink>
-          <a className="side-logout" href="mailto:hello@launchcrew.app?subject=Support%20request" data-tip="Help &amp; support">
-            <Icon name="help" size={16} /> <span className="lbl">Help &amp; support</span>
-          </a>
-          <button className="side-logout" onClick={() => setOut(true)} data-tip="Log out"><Icon name="logout" size={16} /> <span className="lbl">Log out</span></button>
+          <NavLink to="/profile" className="side-profile" data-tip="Your profile">
+            <span className="avatar" aria-hidden="true">{initial}</span>
+            <span className="sp-txt lbl"><strong>{who}</strong><span className="muted small">{user?.email}</span></span>
+            <Icon name="chevronRight" size={15} className="sp-go lbl" />
+          </NavLink>
         </div>
       </aside>
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
@@ -105,6 +116,7 @@ export default function Layout() {
             <button className="icon-btn top-theme" onClick={cycle} title={`Theme: ${theme} (click to change)`} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
               <Icon name={THEME_ICON[theme] || "sun"} />
             </button>
+            <NotificationsBell />
             <ProfileDropdown onSignOut={() => setOut(true)} />
           </div>
         </header>

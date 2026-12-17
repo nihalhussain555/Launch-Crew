@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import AgentActivity from "../components/AgentActivity";
 import AgentTrace from "../components/AgentTrace";
 import ApproveDeploy from "../components/ApproveDeploy";
 import AudiencePanel from "../components/AudiencePanel";
@@ -151,6 +152,11 @@ export default function RunDetail() {
           </button>
         ))}
       </div>
+
+      {events.length > 0 && ["queued", "running", "deploying", "awaiting_approval"].includes(run.status) && (
+        <AgentActivity events={events} status={run.status} connected={connected} title="Live build"
+          onPreview={() => setTab("overview")} onInspect={() => openTool("files")} />
+      )}
 
       <ApproveDeploy run={run} onChange={setRun} />
       <ReviseForm run={run} onChange={setRun} />
