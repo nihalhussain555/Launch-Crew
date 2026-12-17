@@ -19,7 +19,7 @@ import Legal from "./pages/Legal";
 import Login from "./pages/Login";
 import NewProject from "./pages/NewProject";
 import Profile from "./pages/Profile";
-import ProjectDetail from "./pages/ProjectDetail";
+import ProjectWorkspace from "./pages/ProjectWorkspace";
 import Projects from "./pages/Projects";
 import PublicPreview from "./pages/PublicPreview";
 import Quality from "./pages/Quality";
@@ -67,7 +67,7 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/new" element={<NewProject />} />
         <Route path="/projects" element={<Projects />} />
-        <Route path="/projects/:projectId" element={<ProjectDetail />} />
+        <Route path="/projects/:projectId" element={<ProjectWorkspace />} />
         <Route path="/workflows" element={<Workflows />} />
         <Route path="/chat" element={<ChatStudio />} />
         <Route path="/workspace" element={<CodeWorkspace />} />

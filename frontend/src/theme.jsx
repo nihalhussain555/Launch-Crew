@@ -4,11 +4,10 @@ const KEY = "lc_theme"; // "light" | "dark"
 const Ctx = createContext({ theme: "light", setTheme: () => {}, cycle: () => {} });
 export const useTheme = () => useContext(Ctx);
 
-// The device setting only seeds the very first visit; afterwards the choice is always explicit.
+// Dark is the product's primary look (the reference design); an explicit saved choice always wins.
 const read = () => {
   const saved = localStorage.getItem(KEY);
-  if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return saved === "light" || saved === "dark" ? saved : "dark";
 };
 
 export function ThemeProvider({ children }) {

@@ -47,6 +47,8 @@ export const api = {
   listProjects: () => json("/api/projects"),
   createProject: (idea, spec = {}, name = "") => post("/api/projects", { idea, name, spec }),
   getProject: (id) => json(`/api/projects/${id}`),
+  renameProject: (id, name) => patch(`/api/projects/${id}`, { name }),
+  duplicateProject: (id) => post(`/api/projects/${id}/duplicate`),
   deleteProject: (id) => del(`/api/projects/${id}`),
   createRun: (projectId, body) => post(`/api/projects/${projectId}/runs`, body),
   getRun: (id) => json(`/api/runs/${id}`),

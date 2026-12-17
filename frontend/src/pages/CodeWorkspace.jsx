@@ -44,7 +44,7 @@ function Risks({ risks }) {
 }
 
 /** The workspace the crew publishes: indexed files, measured impact, and hand-written patches that hold. */
-export default function CodeWorkspace() {
+export default function CodeWorkspace({ embedded = false }) {
   const { runId, setRunId } = useRunPick();
   const { run, setRun, err, refresh, working } = useRun(runId);
   const toast = useToast();
@@ -154,12 +154,16 @@ export default function CodeWorkspace() {
 
   return (
     <>
-      <div className="page-head">
-        <div><h1>Code Workspace</h1><p className="muted">Every file this build publishes, indexed so a change can be measured before it is made.</p></div>
-        {run && <Link className="btn ghost" to={`/runs/${run.id}`}><Icon name="eye" size={15} /> Run page</Link>}
-      </div>
-      <RunPicker runId={runId} onPick={setRunId}
-        note="The run you pick here also drives AI Chat, Version History, Security &amp; Quality and Deployments." />
+      {!embedded && (
+        <>
+          <div className="page-head">
+            <div><h1>Code Workspace</h1><p className="muted">Every file this build publishes, indexed so a change can be measured before it is made.</p></div>
+            {run && <Link className="btn ghost" to={`/runs/${run.id}`}><Icon name="eye" size={15} /> Run page</Link>}
+          </div>
+          <RunPicker runId={runId} onPick={setRunId}
+            note="The run you pick here also drives AI Chat, Version History, Security &amp; Quality and Deployments." />
+        </>
+      )}
 
       {err && !run && <ErrorState title="Run not available" message={err} retry={refresh} />}
       {!runId && !err && <EmptyState icon="code" title="No run selected" text="Pick a project and run above, or launch an idea first." />}

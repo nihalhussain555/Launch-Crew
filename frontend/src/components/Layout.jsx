@@ -9,37 +9,27 @@ import LaunchCrewLogo from "./LaunchCrewLogo";
 import ProfileDropdown from "./ProfileDropdown";
 import ProductTour from "./ProductTour";
 
-/** Every entry here is a real route in App.jsx, backed by a live endpoint. */
-const NAV_GROUPS = [
-  { label: "Overview", items: [
-    { to: "/dashboard", label: "Dashboard", icon: "home" },
-    { to: "/projects", label: "My Projects", icon: "folder" },
-    { to: "/new", label: "New Project", icon: "plus" },
-  ] },
-  { label: "Build", items: [
-    { to: "/chat", label: "AI Assistant", icon: "chat" },
-    { to: "/workspace", label: "Website Builder", icon: "code" },
-    { to: "/ide", label: "Code Editor", icon: "ide" },
-    { to: "/design", label: "Design System", icon: "palette" },
-    { to: "/templates", label: "Templates", icon: "sparkle" },
-  ] },
-  { label: "Ship", items: [
-    { to: "/workflows", label: "Agent Workflows", icon: "workflow" },
-    { to: "/versions", label: "Version History", icon: "layers" },
-    { to: "/deployments", label: "Deployments", icon: "rocket" },
-    { to: "/quality", label: "Security & Quality", icon: "shield" },
-    { to: "/analytics", label: "Analytics", icon: "chart" },
-  ] },
-  { label: "Workspace", items: [
-    { to: "/integrations", label: "Integrations", icon: "key" },
-    { to: "/settings", label: "Settings", icon: "gear" },
-    { to: "/profile", label: "Profile", icon: "user" },
-  ] },
+/** The four top-level destinations. Everything else lives inside a project's workspace tabs. */
+const NAV_ITEMS = [
+  { to: "/dashboard", label: "Overview", icon: "home" },
+  { to: "/projects", label: "Projects", icon: "folder" },
+  { to: "/deployments", label: "Deployments", icon: "rocket" },
+  { to: "/templates", label: "Templates", icon: "sparkle" },
 ];
 const THEME_ICON = { light: "sun", dark: "moon" };
 const RAIL_KEY = "lc_rail";
-const FLAT = NAV_GROUPS.flatMap((g) => g.items);
-const titleFor = (path) => FLAT.find((i) => path === i.to || (i.to !== "/dashboard" && path.startsWith(i.to + "/")))?.label;
+const SECTION = {
+  "/dashboard": "Overview", "/projects": "Projects", "/deployments": "Deployments", "/templates": "Templates",
+  "/new": "New Project", "/settings": "Settings", "/profile": "Profile",
+  "/chat": "AI Assistant", "/workspace": "Website Builder", "/ide": "Code Editor", "/design": "Design System",
+  "/versions": "Version History", "/quality": "Security & Quality", "/workflows": "Agent Workflows",
+  "/analytics": "Analytics", "/integrations": "Integrations", "/runs": "Run",
+};
+const titleFor = (path) => {
+  if (path.startsWith("/projects/")) return "Project Workspace";
+  const hit = Object.keys(SECTION).find((k) => path === k || path.startsWith(k + "/") || (k !== "/dashboard" && path.startsWith(k)));
+  return hit ? SECTION[hit] : null;
+};
 
 export default function Layout() {
   const { logout } = useAuth();
@@ -77,19 +67,18 @@ export default function Layout() {
         </div>
 
         <div className="side-scroll" data-tour="nav">
-          {NAV_GROUPS.map((g) => (
-            <nav key={g.label} className="side-nav" aria-label={g.label}>
-              <p className="side-label">{g.label}</p>
-              {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip={n.label}>
-                  <Icon name={n.icon} className="side-ico" /> <span className="lbl">{n.label}</span>
-                </NavLink>
-              ))}
-            </nav>
-          ))}
+          <nav className="side-nav" aria-label="Main">
+            {NAV_ITEMS.map((n) => (
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip={n.label}>
+                <Icon name={n.icon} className="side-ico" /> <span className="lbl">{n.label}</span>
+              </NavLink>
+            ))}
+          </nav>
         </div>
 
         <div className="side-foot">
+          <NavLink to="/settings" className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip="Settings"><Icon name="gear" className="side-ico" /> <span className="lbl">Settings</span></NavLink>
+          <NavLink to="/profile" className={({ isActive }) => `side-link ${isActive ? "active" : ""}`} data-tip="Profile"><Icon name="user" className="side-ico" /> <span className="lbl">Profile</span></NavLink>
           <a className="side-logout" href="mailto:hello@launchcrew.app?subject=Support%20request" data-tip="Help &amp; support">
             <Icon name="help" size={16} /> <span className="lbl">Help &amp; support</span>
           </a>

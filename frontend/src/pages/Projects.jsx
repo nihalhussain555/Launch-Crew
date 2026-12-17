@@ -5,6 +5,7 @@ import ConfirmModal from "../components/ConfirmModal";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import Icon from "../components/Icon";
+import Modal from "../components/Modal";
 import { useToast } from "../toast";
 import { timeAgo } from "../utils";
 
@@ -20,6 +21,9 @@ export default function Projects() {
   const [sort, setSort] = useState("recent");
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || "grid");
   const [target, setTarget] = useState(null);
+  const [renaming, setRenaming] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [tick, setTick] = useState(0);
 
@@ -40,6 +44,25 @@ export default function Projects() {
     try { await api.deleteProject(target.id); setProjects((l) => l.filter((x) => x.id !== target.id)); toast("Project deleted", "success"); }
     catch (e) { toast(e.message, "error"); }
     setTarget(null);
+  };
+  const openRename = (p) => { setRenaming(p); setDraft(p.name); };
+  const saveRename = async () => {
+    const name = draft.trim();
+    if (!name || name === renaming.name) { setRenaming(null); return; }
+    setBusy(true);
+    try {
+      const updated = await api.renameProject(renaming.id, name);
+      setProjects((l) => l.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+      toast("Project renamed", "success");
+      setRenaming(null);
+    } catch (e) { toast(e.message, "error"); } finally { setBusy(false); }
+  };
+  const duplicate = async (p) => {
+    try {
+      const copy = await api.duplicateProject(p.id);
+      setProjects((l) => [copy, ...l]);
+      toast("Project duplicated", "success");
+    } catch (e) { toast(e.message, "error"); }
   };
 
   return (
@@ -85,13 +108,28 @@ export default function Projects() {
             <div className="row wrap proj-actions">
               <Link to={`/projects/${p.id}`} className="btn ghost small">Open</Link>
               <button className="btn ghost small" onClick={() => newRun(p)}><Icon name="rocket" size={14} /> New run</button>
+              <button className="btn ghost small" onClick={() => openRename(p)} aria-label={`Rename ${p.name}`}><Icon name="edit" size={14} /> Rename</button>
+              <button className="btn ghost small" onClick={() => duplicate(p)} aria-label={`Duplicate ${p.name}`}><Icon name="copy" size={14} /> Duplicate</button>
               <button className="btn ghost small danger-text" onClick={() => setTarget(p)} aria-label={`Delete ${p.name}`}>Delete</button>
             </div>
           </article>
         ))}
       </div>
+
       <ConfirmModal open={!!target} onClose={() => setTarget(null)} onConfirm={remove} danger confirmLabel="Delete project"
         title="Delete this project?" message={target ? `“${target.name}” and all of its runs, screenshots and feedback will be permanently deleted.` : ""} />
+
+      <Modal open={!!renaming} onClose={busy ? () => {} : () => setRenaming(null)} title="Rename project" size="sm"
+        footer={<>
+          <button className="btn ghost" onClick={() => setRenaming(null)} disabled={busy}>Cancel</button>
+          <button className="btn primary" onClick={saveRename} disabled={busy || !draft.trim()}>{busy ? "Saving…" : "Save name"}</button>
+        </>}>
+        <label>Project name
+          <input className="search-input" value={draft} maxLength={120} data-autofocus disabled={busy}
+            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveRename(); }} />
+        </label>
+        <p className="set-note">The brief and every run stay exactly as they are — only this display name changes.</p>
+      </Modal>
     </>
   );
 }

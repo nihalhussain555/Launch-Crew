@@ -55,6 +55,11 @@ class ProjectCreate(BaseModel):
     spec: SiteSpec = SiteSpec()
 
 
+class ProjectPatch(BaseModel):
+    """Rename a project. Only the display name changes; the brief and its runs are untouched."""
+    name: str = Field(min_length=1, max_length=120)
+
+
 class RunIn(BaseModel):
     """Per-run overrides for a project's brief: pick a different style, or ask for another section.
 

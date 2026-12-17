@@ -1,26 +1,26 @@
 /* ===== Launch Crew UI ===== */
-/* One neutral surface palette + a single indigo accent. No multi-hue gradients,
-   no glass, no colored glows — depth comes from hairline borders and soft shadows. */
+/* Dark-first, reference-driven: deep near-black canvas, charcoal surfaces, hairline
+   borders, one lime accent used sparingly. Light mode is a clean neutral fallback. */
 :root{
-  --bg:#F7F8FA;--surface:#FFFFFF;--surface-2:#F1F3F6;--text:#171A21;--muted:#6A7282;--border:#E6E8EC;
-  --primary:#4C5BE6;--primary-strong:#3D4BD1;--accent:var(--primary);--on-primary:#FFFFFF;--ok:#15803D;--warn:#B45309;--err:#DC2626;
-  /* brand resolves to a flat accent so nothing quietly renders as a gradient */
+  --bg:#F5F6F8;--sidebar:#FFFFFF;--surface:#FFFFFF;--surface-2:#F0F1F4;--elevated:#FFFFFF;
+  --text:#141416;--muted:#6C6C75;--border:#E4E5EA;
+  --primary:#3E8E2A;--primary-strong:#347820;--accent:var(--primary);--on-primary:#FFFFFF;--ok:#1F8A44;--warn:#B45309;--err:#DC2626;
   --brand:var(--primary);
-  /* legacy aliases kept flat so any old reference degrades to a solid accent, not a broken paint */
   --grad:var(--primary);--grad-text:var(--primary);--primary-2:var(--primary);--violet:var(--primary);
   --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-display:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
-  --ring:0 0 0 3px color-mix(in srgb,var(--primary) 28%,transparent);
-  --shadow:0 1px 2px rgba(17,20,31,.04),0 2px 6px -1px rgba(17,20,31,.06);
-  --shadow-lg:0 12px 30px -10px rgba(17,20,31,.18),0 2px 8px -2px rgba(17,20,31,.08);
+  --ring:0 0 0 3px color-mix(in srgb,var(--primary) 26%,transparent);
+  --shadow:0 1px 2px rgba(20,20,22,.05),0 2px 8px -2px rgba(20,20,22,.08);
+  --shadow-lg:0 12px 30px -10px rgba(20,20,22,.18),0 2px 8px -2px rgba(20,20,22,.08);
   --radius:12px;--side:260px;--side-rail:66px;
 }
 :root[data-theme="dark"]{
-  --bg:#0B0D12;--surface:#14171E;--surface-2:#1B1F28;--text:#E9ECF2;--muted:#9AA3B2;--border:#262B36;
-  --primary:#7C86F5;--primary-strong:#8E97F7;--on-primary:#0B0D12;--ok:#4ADE80;--warn:#FBBF24;--err:#FB7185;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 2px 8px -2px rgba(0,0,0,.5);
-  --shadow-lg:0 16px 40px -12px rgba(0,0,0,.6);
+  --bg:#0B0B0D;--sidebar:#101012;--surface:#171719;--surface-2:#1E1E22;--elevated:#1E1E22;
+  --text:#F5F5F5;--muted:#9999A1;--border:#29292E;
+  --primary:#B5F36D;--primary-strong:#C6F78B;--on-primary:#0B0B0D;--ok:#6EE7A8;--warn:#F5C36D;--err:#F58A8A;
+  --shadow:0 1px 2px rgba(0,0,0,.5);
+  --shadow-lg:0 18px 44px -14px rgba(0,0,0,.72),0 2px 8px -2px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
 html{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}
@@ -41,7 +41,7 @@ kbd{font:12px ui-monospace,Menlo,monospace;background:var(--surface-2);border:1p
 .skip:focus{top:14px;text-decoration:none}
 #main:focus{outline:none}
 .app{display:flex;min-height:100vh}
-.sidebar{width:var(--side);flex:none;background:var(--surface);border-right:1px solid var(--border);padding:14px 12px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;transition:width .18s cubic-bezier(.4,0,.2,1)}
+.sidebar{width:var(--side);flex:none;background:var(--sidebar);border-right:1px solid var(--border);padding:14px 12px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;transition:width .18s cubic-bezier(.4,0,.2,1)}
 .side-brand{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;padding:2px 4px 2px 6px;min-height:34px}
 .side-logo{display:flex;align-items:center;gap:9px;color:inherit;text-decoration:none!important;min-width:0}
 .side-logo .lc-word{font-size:16px}
@@ -81,7 +81,7 @@ kbd{font:12px ui-monospace,Menlo,monospace;background:var(--surface-2);border:1p
 .side-link[data-tip],.collapse-btn[data-tip],.side-logout[data-tip]{position:relative}
 .app.rail .side-link[data-tip]:hover::after,.app.rail .collapse-btn[data-tip]:hover::after,.app.rail .side-logout[data-tip]:hover::after,.app.rail .side-link[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);background:var(--text);color:var(--surface);font-size:12px;font-weight:600;padding:5px 9px;border-radius:7px;white-space:nowrap;z-index:80;box-shadow:var(--shadow-lg);pointer-events:none;animation:pop .12s ease}
 .app.rail .side-link[data-tip]:hover::before,.app.rail .collapse-btn[data-tip]:hover::before{content:"";position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%) rotate(45deg);width:8px;height:8px;background:var(--text);z-index:80}
-.topbar{display:flex;gap:12px;align-items:center;padding:0 24px;height:60px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:20}
+.topbar{display:flex;gap:12px;align-items:center;padding:0 24px;height:60px;border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:20}
 .top-title{display:flex;flex-direction:column;min-width:0;margin-right:auto}
 .crumbs{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .crumbs a{color:var(--muted);text-decoration:none}.crumbs a:hover{color:var(--text)}
@@ -89,7 +89,7 @@ kbd{font:12px ui-monospace,Menlo,monospace;background:var(--surface-2);border:1p
 .crumbs strong{color:var(--text);font-weight:600}
 .top-crumb-h1{font-size:15px;font-weight:650;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top-actions{display:flex;align-items:center;gap:6px}
-.search-btn{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:14px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;min-width:220px}
+.search-btn{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:14px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;min-width:220px}
 .search-btn:hover{border-color:color-mix(in srgb,var(--primary) 40%,var(--border));color:var(--text)}
 .search-btn span{flex:1}
 .search-btn kbd{margin-left:auto}

@@ -284,6 +284,18 @@ const PATHS = {
       <rect x="9.3" y="9.3" width="5.4" height="5.4" rx="1.1" fill="currentColor" stroke="none" />
     </>
   ),
+  edit: (
+    <>
+      <path d="M4 20.5h4L20 8.5a2.1 2.1 0 0 0-3-3L5 17.5v3z" />
+      <path d="M14.5 6.5 17.5 9.5" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size, strokeWidth, className = "" }) {

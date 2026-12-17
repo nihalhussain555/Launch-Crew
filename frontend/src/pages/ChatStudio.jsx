@@ -21,7 +21,7 @@ const SUGGESTIONS = [
   "Add a FAQ section about pricing",
 ];
 
-export default function ChatStudio() {
+export default function ChatStudio({ embedded = false }) {
   const { runId, setRunId } = useRunPick();
   const { run, setRun, err, refresh, working } = useRun(runId);
   const toast = useToast();
@@ -69,13 +69,17 @@ export default function ChatStudio() {
 
   return (
     <>
-      <div className="page-head">
-        <div><h1>AI Chat</h1><p className="muted">Ask for a change in your own words. The crew rebuilds the page,
-          re-runs the browser checks and returns it here for approval.</p></div>
-        {run && <Link className="btn ghost" to={`/runs/${run.id}`}><Icon name="eye" size={15} /> Run page</Link>}
-      </div>
-      <RunPicker runId={runId} onPick={setRunId}
-        note="Every message costs one of this run’s edits, the same as a revision." />
+      {!embedded && (
+        <>
+          <div className="page-head">
+            <div><h1>AI Chat</h1><p className="muted">Ask for a change in your own words. The crew rebuilds the page,
+              re-runs the browser checks and returns it here for approval.</p></div>
+            {run && <Link className="btn ghost" to={`/runs/${run.id}`}><Icon name="eye" size={15} /> Run page</Link>}
+          </div>
+          <RunPicker runId={runId} onPick={setRunId}
+            note="Every message costs one of this run’s edits, the same as a revision." />
+        </>
+      )}
 
       {err && !run && <ErrorState title="Run not available" message={err} retry={refresh} />}
       {!run && !err && !runId && <EmptyState icon="chat" title="No run selected" text="Pick a run to talk to its crew." />}

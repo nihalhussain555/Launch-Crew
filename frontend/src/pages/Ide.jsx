@@ -48,8 +48,9 @@ const readPrefs = () => {
  * (index.html/styles.css/app.js). No buffer is ever the only copy, and nothing in this shell pretends to
  * have run, built or tested something - the panels say what the backend actually reported.
  */
-export default function Ide() {
-  const { runId } = useParams();
+export default function Ide({ runId: runIdProp, embedded = false }) {
+  const params = useParams();
+  const runId = runIdProp || params.runId;
   const toast = useToast();
   const { theme } = useTheme();
   const { run, setRun, err, refresh, working } = useRun(runId);
@@ -402,9 +403,11 @@ export default function Ide() {
           <Icon name="eye" size={20} strokeWidth={1.7} />
         </button>
         <span className="ide-act-spacer" />
-        <Link className="ide-act" to="/ide" title="Choose another project" aria-label="Choose another project">
-          <Icon name="left" size={20} strokeWidth={1.7} />
-        </Link>
+        {!embedded && (
+          <Link className="ide-act" to="/ide" title="Choose another project" aria-label="Choose another project">
+            <Icon name="left" size={20} strokeWidth={1.7} />
+          </Link>
+        )}
       </nav>
 
       {sideOpen && (

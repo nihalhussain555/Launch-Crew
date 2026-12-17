@@ -4,8 +4,8 @@ from fastapi.responses import Response
 from app.agents import styles as design_styles
 from app.core.deps import get_current_user, get_db, get_settings_dep
 from app.core.rate_limit import check_run_quota
-from app.db.models import (CompareIn, ProjectCreate, ProjectOut, RunIn, RunOut, oid, project_out, run_out,
-                           run_summary)
+from app.db.models import (CompareIn, ProjectCreate, ProjectOut, ProjectPatch, RunIn, RunOut, oid,
+                           project_out, run_out, run_summary)
 from app.orchestrator.runner import now, run_pipeline
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -64,6 +64,29 @@ async def get_project(project_id: str, db=Depends(get_db), user=Depends(get_curr
     p = await _own_project(db, project_id, user)
     runs = [run_summary(r) async for r in db.runs.find({"project_id": project_id}).sort("created_at", -1).limit(30)]
     return project_out(p, runs)
+
+
+@router.patch("/{project_id}", response_model=ProjectOut)
+async def rename_project(project_id: str, body: ProjectPatch, db=Depends(get_db), user=Depends(get_current_user)):
+    """Rename a project. The brief and every run it owns stay exactly as they were."""
+    p = await _own_project(db, project_id, user)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "Project name cannot be empty")
+    await db.projects.update_one({"_id": p["_id"]}, {"$set": {"name": name}})
+    p["name"] = name
+    return project_out(p)
+
+
+@router.post("/{project_id}/duplicate", response_model=ProjectOut, status_code=201)
+async def duplicate_project(project_id: str, db=Depends(get_db), user=Depends(get_current_user)):
+    """Copy a project's brief into a brand-new project. Runs are not carried over - each project keeps
+    its own generation history - but the stored spec is, so a duplicate generates the same site."""
+    p = await _own_project(db, project_id, user)
+    doc = {"user_id": str(user["_id"]), "idea": p["idea"], "name": f"{p['name']} (copy)"[:120],
+           "spec": p.get("spec") or {}, "created_at": now()}
+    doc["_id"] = (await db.projects.insert_one(doc)).inserted_id
+    return project_out(doc)
 
 
 @router.delete("/{project_id}", status_code=204)
