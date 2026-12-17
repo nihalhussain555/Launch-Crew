@@ -14,6 +14,19 @@
   --shadow:0 1px 2px rgba(20,20,22,.05),0 2px 8px -2px rgba(20,20,22,.08);
   --shadow-lg:0 12px 30px -10px rgba(20,20,22,.18),0 2px 8px -2px rgba(20,20,22,.08);
   --radius:12px;--side:260px;--side-rail:66px;
+
+  /* Type ladder. One place decides size, weight and tracking; pages never invent a px value.
+     Display sizes carry negative tracking, micro-labels carry positive — that contrast is most
+     of what makes a layout read as "set" rather than "typed". */
+  --fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-15:15px;
+  --fs-17:17px;--fs-20:20px;--fs-24:24px;--fs-30:30px;--fs-38:38px;
+  --tr-display:-.032em;--tr-tight:-.019em;--tr-normal:-.006em;--tr-wide:.07em;
+  /* Spacing rhythm on a 4px base. Gaps between sibling blocks come from here, never from a
+     one-off margin, so vertical rhythm stays consistent as pages grow. */
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;--s-7:48px;--s-8:64px;
+  /* Radii stay small on controls and only open up on large surfaces — blanket 12px+ rounding on
+     every element is what makes a product look like a template. */
+  --r-ctl:8px;--r-surf:12px;--r-lg:16px;
 }
 :root[data-theme="dark"]{
   --bg:#0B0B0D;--sidebar:#101012;--surface:#171719;--surface-2:#1E1E22;--elevated:#1E1E22;
@@ -95,8 +108,92 @@ kbd{font:12px ui-monospace,Menlo,monospace;background:var(--surface-2);border:1p
 .search-btn kbd{margin-left:auto}
 .topbar .hamburger,.topbar .top-theme{display:none}.scrim{display:none}
 .top-actions{margin-left:auto}
-.page{padding:24px;max-width:1180px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.page{padding:var(--s-6) var(--s-7);max-width:1440px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:var(--s-6)}
+/* Full-bleed pages (design canvas, IDE) own the viewport instead of sitting in the reading column. */
+.page.bleed{max-width:none;padding:0;gap:0}
 .page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+
+/* ===== composition primitives =====
+   The point of these is that a page is assembled from structure, not from a stack of identical
+   bordered boxes. `.card` stays for genuinely boxed content; most pages should reach for these. */
+
+/* A section that reads as content on the page rather than as a box: a hairline rule under its
+   title, then children. Gives hierarchy without adding another rounded container. */
+.sect{display:flex;flex-direction:column;gap:var(--s-3);min-width:0}
+.sect-hd{display:flex;align-items:baseline;gap:var(--s-3);padding-bottom:var(--s-2);border-bottom:1px solid var(--border)}
+.sect-hd h2{font-size:var(--fs-15);font-weight:600;letter-spacing:var(--tr-normal);margin:0}
+.sect-hd .sect-x{margin-left:auto;display:flex;align-items:center;gap:var(--s-2)}
+.sect-note{font-size:var(--fs-13);color:var(--muted);margin:0}
+
+/* Micro-label above a heading or field. Uppercase + wide tracking, deliberately small. */
+.eyebrow{font-size:var(--fs-11);font-weight:650;letter-spacing:var(--tr-wide);text-transform:uppercase;color:var(--muted)}
+
+/* Page title. Larger and tighter than h1 defaults, used once per page. */
+.display{font-size:var(--fs-30);line-height:1.08;letter-spacing:var(--tr-display);font-weight:600;margin:0}
+.display-sm{font-size:var(--fs-24);line-height:1.12;letter-spacing:var(--tr-display);font-weight:600;margin:0}
+
+/* Two-column page body: primary work area plus a narrow contextual rail. */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:var(--s-6);align-items:start}
+.split-wide{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--s-6);align-items:start}
+
+/* Dense rows: a list of like things, aligned on a shared grid, one hairline between each.
+   grid-template-columns is set per-use by the caller so columns line up across rows. */
+.rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-surf);
+  overflow:hidden;background:var(--surface)}
+.rows>.row-item+.row-item{border-top:1px solid var(--border)}
+.row-item{display:grid;align-items:center;gap:var(--s-3);padding:11px 14px;text-decoration:none;color:inherit;
+  transition:background .1s ease}
+a.row-item:hover,button.row-item:hover{background:var(--surface-2);text-decoration:none}
+.row-item.is-open{background:color-mix(in srgb,var(--primary) 5%,var(--surface))}
+
+/* Data table for genuinely tabular content (deployments, assets, files). */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-13)}
+.tbl th{text-align:left;font-size:var(--fs-11);font-weight:650;letter-spacing:var(--tr-wide);text-transform:uppercase;
+  color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface-2)}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .1s ease}
+.tbl tbody tr:hover{background:var(--surface-2)}
+.tbl-wrap{border:1px solid var(--border);border-radius:var(--r-surf);overflow:hidden;background:var(--surface);overflow-x:auto}
+.num{font-variant-numeric:tabular-nums;font-family:var(--font-mono);font-size:var(--fs-13)}
+
+/* A single bordered surface with a header band — for panels that hold a tool, not a card of stats. */
+.panel{border:1px solid var(--border);border-radius:var(--r-surf);background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.panel-hd{display:flex;align-items:center;gap:var(--s-2);padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.panel-hd h2,.panel-hd h3{margin:0;font-size:var(--fs-13);font-weight:600}
+.panel-bd{padding:14px;display:flex;flex-direction:column;gap:var(--s-3);min-width:0}
+.panel-ft{padding:10px 14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:var(--s-2)}
+
+/* Overflow / contextual action affordance: controls appear on hover or focus instead of permanently. */
+.ctx{position:relative}
+.ctx-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:180px;padding:5px;
+  border:1px solid var(--border);border-radius:10px;background:var(--elevated);box-shadow:var(--shadow-lg);
+  display:flex;flex-direction:column;gap:1px;animation:pop .11s ease}
+.ctx-menu button,.ctx-menu a{display:flex;align-items:center;gap:9px;padding:7px 10px;border:0;border-radius:7px;
+  background:none;color:var(--text);font:inherit;font-size:var(--fs-13);text-align:left;cursor:pointer;text-decoration:none}
+.ctx-menu button:hover,.ctx-menu a:hover{background:var(--surface-2);text-decoration:none}
+.ctx-menu button.danger-text:hover{background:color-mix(in srgb,var(--err) 12%,transparent)}
+.ctx-sep{height:1px;background:var(--border);margin:4px 2px}
+.icon-act{display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-ctl);border:1px solid transparent;
+  background:none;color:var(--muted);cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.icon-act:hover{background:var(--surface-2);color:var(--text);border-color:var(--border)}
+
+/* Empty state that sits inside a list or table rather than being its own dashed box. */
+.blank{padding:var(--s-7) var(--s-5);text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--s-2)}
+.blank h3{margin:0;font-size:var(--fs-15);font-weight:600}
+.blank p{margin:0;font-size:var(--fs-13);color:var(--muted);max-width:44ch}
+
+/* The rails collapse under their content rather than squeezing: a 316px column inside a 700px
+   viewport leaves the primary area unusable. */
+@media (max-width:1120px){
+  .split,.split-wide{grid-template-columns:minmax(0,1fr);gap:var(--s-5)}
+  .display{font-size:var(--fs-24)}
+}
+@media (max-width:700px){
+  .display{font-size:var(--fs-20)}.display-sm{font-size:var(--fs-17)}
+  .tbl th:nth-child(n+4),.tbl td:nth-child(n+4){display:none}
+  .row-item{padding:10px 12px}
+}
 @media (max-width:860px){
   .sidebar{position:fixed;left:0;top:0;z-index:60;width:var(--side);transform:translateX(-100%);transition:transform .2s}
   .sidebar.open{transform:none;box-shadow:var(--shadow-lg)}
