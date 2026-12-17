@@ -761,7 +761,7 @@ textarea{resize:vertical}.search-input{max-width:420px}
 .ve-panel{position:static;max-height:none;overflow:visible}
 }
 
-/* ===== creation wizard: the brief behind ProjectDetail's "New project" ===== */
+/* ===== creation wizard: the brief behind the workspace Settings tab's project creation ===== */
 .wiz-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .wiz-steps li{flex:1 1 150px;min-width:0}
 .wiz-step{display:flex;align-items:center;gap:9px;width:100%;font:inherit;text-align:left;cursor:pointer;

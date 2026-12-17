@@ -208,19 +208,28 @@ function Overview({ p, runs, activeRun, onNewRun, onTab }) {
 }
 
 const VIEWS = [["desktop", "Monitor"], ["tablet", "Tablet"], ["mobile", "Phone"]];
+const VIEW_LABEL = Object.fromEntries(VIEWS);
 
 function Assets({ runId, version, onTab }) {
   const [files, setFiles] = useState(null);
   const [err, setErr] = useState("");
   const [shots, setShots] = useState({});
+  const [views, setViews] = useState([]);
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
-    setFiles(null); setErr(""); setShots({});
+    setFiles(null); setErr(""); setShots({}); setViews([]);
     if (!runId) return undefined;
     let live = true;
     api.wsOverview(runId).then((d) => live && setFiles(d.files || [])).catch((e) => live && setErr(e.message));
-    VIEWS.forEach(([vp]) => api.screenshotUrl(runId, vp).then((url) => live && setShots((s) => ({ ...s, [vp]: url }))).catch(() => {}));
+    // Only offer the viewports this run actually captured: requesting a missing one would log a 404.
+    api.getRun(runId).then((r) => {
+      if (!live) return;
+      const captured = VIEWS.map(([vp]) => vp).filter((vp) => (r.state?.screenshot_keys || {})[vp]);
+      setViews(captured);
+      captured.forEach((vp) => api.screenshotUrl(runId, vp)
+        .then((url) => live && setShots((s) => ({ ...s, [vp]: url }))).catch(() => {}));
+    }).catch(() => {});
     return () => { live = false; };
   }, [runId, version]);
 
@@ -242,13 +251,14 @@ function Assets({ runId, version, onTab }) {
         <div className="row wrap between"><h2>Screenshots</h2>
           <Link className="btn ghost small" to={`/runs/${runId}`}><Icon name="eye" size={15} /> Live preview</Link></div>
         {!files && <div className="card skeleton" style={{ height: 220 }} />}
-        {files && (
+        {files && views.length === 0 && <p className="muted small">No screenshots captured for this run yet.</p>}
+        {views.length > 0 && (
           <div className="shots">
-            {VIEWS.map(([vp, label]) => (
+            {views.map((vp) => (
               <figure key={vp}>
-                <figcaption className="muted small">{label}</figcaption>
+                <figcaption className="muted small">{VIEW_LABEL[vp]}</figcaption>
                 {shots[vp] ? <img src={shots[vp]} alt={`${vp} view of the page`} loading="lazy" />
-                  : <div className="shot-empty muted small">Not captured yet</div>}
+                  : <div className="shot-empty muted small">Loading…</div>}
               </figure>
             ))}
           </div>
